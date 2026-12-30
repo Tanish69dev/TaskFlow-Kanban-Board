@@ -1,4 +1,3 @@
-
 console.log("TaskFlow upgraded version loaded successfully!");
 
 // ==========================================
@@ -61,6 +60,7 @@ const columns = document.querySelectorAll(".column");
 
 const STORAGE_KEY = "taskFlowTasks";
 const THEME_KEY = "taskFlowTheme";
+const STATUS_ORDER = ["todo", "progress", "done"];
 
 let tasks = [];
 let editingTaskId = null;
@@ -363,25 +363,60 @@ function createTaskCard(task) {
     const actions = document.createElement("div");
     actions.className = "task-actions";
 
+    // Move tasks left or right using buttons.
+    const statusIndex = STATUS_ORDER.indexOf(task.status);
+
+    const moveLeftButton = document.createElement("button");
+    moveLeftButton.type = "button";
+    moveLeftButton.className = "task-action move-left";
+    moveLeftButton.dataset.action = "move-left";
+    moveLeftButton.dataset.id = task.id;
+    moveLeftButton.textContent = "← Move left";
+    moveLeftButton.disabled = statusIndex === 0;
+    moveLeftButton.title = statusIndex === 0
+        ? "Already in the first column"
+        : "Move to previous column";
+
+    const moveRightButton = document.createElement("button");
+    moveRightButton.type = "button";
+    moveRightButton.className = "task-action move-right";
+    moveRightButton.dataset.action = "move-right";
+    moveRightButton.dataset.id = task.id;
+    moveRightButton.textContent = "Move right →";
+    moveRightButton.disabled = statusIndex === STATUS_ORDER.length - 1;
+    moveRightButton.title = statusIndex === STATUS_ORDER.length - 1
+        ? "Already in the last column"
+        : "Move to next column";
+
     const editButton = document.createElement("button");
     editButton.type = "button";
     editButton.className = "task-action edit";
     editButton.dataset.action = "edit";
+    editButton.dataset.id = task.id;
     editButton.textContent = "✎ Edit";
 
     const duplicateButton = document.createElement("button");
     duplicateButton.type = "button";
     duplicateButton.className = "task-action duplicate";
     duplicateButton.dataset.action = "duplicate";
+    duplicateButton.dataset.id = task.id;
     duplicateButton.textContent = "⧉ Copy";
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "task-action delete";
     deleteButton.dataset.action = "delete";
+    deleteButton.dataset.id = task.id;
     deleteButton.textContent = "× Delete";
 
-    actions.append(editButton, duplicateButton, deleteButton);
+    actions.append(
+        moveLeftButton,
+        moveRightButton,
+        editButton,
+        duplicateButton,
+        deleteButton
+    );
+
     card.appendChild(actions);
 
     return card;
@@ -466,14 +501,15 @@ function renderBoard() {
         done: doneList
     };
 
-    const allCounts = {
+    // Counts reflect cards currently visible after filtering.
+    const visibleCounts = {
         todo: 0,
         progress: 0,
         done: 0
     };
 
-    tasks.forEach(task => {
-        allCounts[task.status]++;
+    filteredTasks.forEach(task => {
+        visibleCounts[task.status]++;
     });
 
     filteredTasks.forEach(task => {
@@ -496,9 +532,9 @@ function renderBoard() {
         }
     });
 
-    todoCount.textContent = allCounts.todo;
-    progressCount.textContent = allCounts.progress;
-    doneCount.textContent = allCounts.done;
+    todoCount.textContent = visibleCounts.todo;
+    progressCount.textContent = visibleCounts.progress;
+    doneCount.textContent = visibleCounts.done;
 
     visibleTaskCount.textContent =
         `${filteredTasks.length} of ${tasks.length} tasks`;
@@ -702,28 +738,58 @@ function duplicateTask(taskId) {
 // 12. TASK BUTTONS AND STATUS CHANGES
 // ==========================================
 
+function moveTask(taskId, direction) {
+    const task = tasks.find(item => item.id === taskId);
+    if (!task) return;
+
+    const currentIndex = STATUS_ORDER.indexOf(task.status);
+    const nextIndex = currentIndex + direction;
+
+    // Prevent moving beyond the first or last column.
+    if (
+        currentIndex < 0 ||
+        nextIndex < 0 ||
+        nextIndex >= STATUS_ORDER.length
+    ) {
+        return;
+    }
+
+    task.status = STATUS_ORDER[nextIndex];
+    task.updatedAt = new Date().toISOString();
+
+    saveTasks();
+    renderBoard();
+
+    showToast(
+        `Task moved to ${
+            task.status === "todo"
+                ? "To Do"
+                : task.status === "progress"
+                    ? "In Progress"
+                    : "Done"
+        }.`
+    );
+}
+
+// One board-level click listener handles every task-card button.
 document.getElementById("board").addEventListener("click", function(event) {
-    const button = event.target.closest("button[data-action]");
+    const button = event.target.closest("button[data-action][data-id]");
 
     if (!button) return;
 
-    const card = button.closest(".task-card");
-
-    if (!card) return;
-
-    const taskId = card.dataset.id;
+    const taskId = button.dataset.id;
     const action = button.dataset.action;
 
     if (action === "edit") {
         openEditModal(taskId);
-    }
-
-    if (action === "delete") {
+    } else if (action === "delete") {
         deleteTask(taskId);
-    }
-
-    if (action === "duplicate") {
+    } else if (action === "duplicate") {
         duplicateTask(taskId);
+    } else if (action === "move-left") {
+        moveTask(taskId, -1);
+    } else if (action === "move-right") {
+        moveTask(taskId, 1);
     }
 });
 
@@ -855,7 +921,12 @@ themeToggle.addEventListener("click", function() {
     const newTheme = currentTheme === "dark" ? "light" : "dark";
 
     applyTheme(newTheme);
-    showToast(newTheme === "dark" ? "Dark mode enabled." : "Light mode enabled.");
+
+    showToast(
+        newTheme === "dark"
+            ? "Dark mode enabled."
+            : "Light mode enabled."
+    );
 });
 
 // ==========================================
