@@ -283,8 +283,9 @@ function createTaskCard(task) {
     card.draggable = true;
     card.dataset.id = task.id;
 
-    const title = document.createElement("h4");
-    title.textContent = task.name;
+   const title = document.createElement("h4");
+title.textContent = task.name;
+title.title = "Double-click to edit task title";
 
     card.appendChild(title);
 
@@ -792,7 +793,44 @@ document.getElementById("board").addEventListener("click", function(event) {
         moveTask(taskId, 1);
     }
 });
+// ==========================================
+// DOUBLE-CLICK TO EDIT TASK TITLE
+// ==========================================
 
+document.getElementById("board").addEventListener("dblclick", function(event) {
+    const titleElement = event.target.closest(".task-card h4");
+
+    if (!titleElement) return;
+
+    const card = titleElement.closest(".task-card");
+    if (!card) return;
+
+    const task = tasks.find(item => item.id === card.dataset.id);
+    if (!task) return;
+
+    const newTitle = window.prompt(
+        "Edit task title:",
+        task.name
+    );
+
+    // User pressed Cancel.
+    if (newTitle === null) return;
+
+    const cleanedTitle = newTitle.trim();
+
+    if (!cleanedTitle) {
+        showToast("Task title cannot be empty.");
+        return;
+    }
+
+    task.name = cleanedTitle.slice(0, 100);
+    task.updatedAt = new Date().toISOString();
+
+    saveTasks();
+    renderBoard();
+
+    showToast("Task title updated successfully!");
+});
 document.getElementById("board").addEventListener("change", function(event) {
     if (!event.target.classList.contains("status-select")) return;
 
