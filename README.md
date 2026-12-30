@@ -29,7 +29,9 @@ A modern, responsive Kanban task management web application built using HTML, CS
 
 ## 📸 Screenshots
 
-<!-- Add your project screenshots here -->
+### TaskFlow Dashboard
+
+![TaskFlow Dashboard](screenshots/dashboard.png)
 
 ## 💻 Run Locally
 
